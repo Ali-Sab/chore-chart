@@ -696,8 +696,9 @@ func TestAPI_Groups_Schedule_ValidToken(t *testing.T) {
 	if ct := w.Header().Get("Content-Type"); ct != "application/json" {
 		t.Errorf("expected application/json, got %q", ct)
 	}
-	if cc := w.Header().Get("Cache-Control"); cc != "private, max-age=300" {
-		t.Errorf("expected Cache-Control: private, max-age=300, got %q", cc)
+	// The web app loads the schedule again after a chore edit. A cache would show the old one.
+	if cc := w.Header().Get("Cache-Control"); cc != "no-store" {
+		t.Errorf("expected Cache-Control: no-store, got %q", cc)
 	}
 	var schedule map[string][]ChoreEntry
 	if err := json.NewDecoder(w.Body).Decode(&schedule); err != nil {
