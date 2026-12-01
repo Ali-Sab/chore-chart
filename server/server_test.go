@@ -1080,9 +1080,9 @@ func TestAPI_KidMatching(t *testing.T) {
 		authorizeURL: "https://auth.example.com/authorize",
 		tokenURL:     "https://auth.example.com/token",
 		clientID:     "cid", clientSecret: "cs",
-		redirectURI:  "https://app.example.com/callback",
-		keys:         keys,
-		db:           sqlDB,
+		redirectURI: "https://app.example.com/callback",
+		keys:        keys,
+		db:          sqlDB,
 	}
 	handler := newHandler(context.Background(), cfg)
 
