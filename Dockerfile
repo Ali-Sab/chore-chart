@@ -1,5 +1,5 @@
 # Stage 1: build Go binary
-# Target arm64 for Raspberry Pi 4B.
+# Target arm64 (Raspberry Pi).
 FROM golang:1.25-alpine AS backend
 WORKDIR /build
 COPY server/go.mod server/go.sum ./

@@ -1,6 +1,6 @@
 # chore-chart
 
-Annual chore calendar. Displays a year-view schedule of recurring household chores. Go backend + React/Vite frontend, deployed on a Raspberry Pi 4B.
+Annual chore calendar. Displays a year-view schedule of recurring household chores. Go backend + React/Vite frontend, deployed on a Raspberry Pi 5.
 
 ---
 
