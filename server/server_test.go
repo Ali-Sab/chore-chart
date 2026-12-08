@@ -1115,3 +1115,23 @@ func TestAPI_KidMatching(t *testing.T) {
 		t.Errorf("expected 200 with unknown kid falling back to first key, got %d", w2.Code)
 	}
 }
+
+// /healthz is the deploy probe. It must answer without a session and reject a
+// method that could change state.
+func TestHealthz(t *testing.T) {
+	e := newTestEnv(t)
+
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	w := httptest.NewRecorder()
+	e.handler.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET /healthz = %d, want 200", w.Code)
+	}
+
+	post := httptest.NewRequest(http.MethodPost, "/healthz", nil)
+	w2 := httptest.NewRecorder()
+	e.handler.ServeHTTP(w2, post)
+	if w2.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("POST /healthz = %d, want 405", w2.Code)
+	}
+}

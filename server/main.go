@@ -651,6 +651,16 @@ func newHandler(ctx context.Context, cfg serverConfig) http.Handler {
 
 	mux.Handle("/api/", authMiddleware(protected))
 
+	// /healthz is the deploy health probe. It is unauthenticated and touches no
+	// state, so a deployment can be watched without a session. Keep it cheap.
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+
 	// In production, nginx serves /chores/ from client/dist directly.
 	mux.Handle("/", http.FileServer(http.Dir("../client/dist")))
 
