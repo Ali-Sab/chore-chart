@@ -233,8 +233,6 @@ func requireMember(w http.ResponseWriter, r *http.Request, sqlDB *sql.DB, userna
 	return groupID, true
 }
 
-// Deploy drill marker (2026-12-08): this comment changes the server image so
-// the drill proves the image and the static UI are published together.
 // newHandler wires all routes and returns the root http.Handler.
 func newHandler(ctx context.Context, cfg serverConfig) http.Handler {
 	if cfg.tokenClient == nil {
