@@ -2,7 +2,10 @@ module chore-chart
 
 go 1.25.0
 
-require github.com/golang-jwt/jwt/v5 v5.2.3
+require (
+	github.com/golang-jwt/jwt/v5 v5.2.3
+	modernc.org/sqlite v1.51.0
+)
 
 require (
 	github.com/dustin/go-humanize v1.0.1 // indirect
@@ -14,5 +17,4 @@ require (
 	modernc.org/libc v1.72.3 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.11.0 // indirect
-	modernc.org/sqlite v1.51.0 // indirect
 )
