@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useRef, Fragment } from 'react'
 import type { Schedule, Filter, ChoreEntry, GroupInfo, ChoreInfo } from './types'
+import { formatCadence, parseCadence } from './cadence'
+import type { CadenceUnit } from './cadence'
 
 const SCHEDULE_YEAR = 2026
 
@@ -246,6 +248,7 @@ function ManagePanel({
   const [newChoreName, setNewChoreName] = useState('')
   const [newChoreAssignee, setNewChoreAssignee] = useState(group.members[0] ?? '')
   const [newChoreCadence, setNewChoreCadence] = useState('')
+  const [newChoreCadenceUnit, setNewChoreCadenceUnit] = useState<CadenceUnit>('weeks')
   const [newMemberName, setNewMemberName] = useState('')
   const [choreError, setChoreError] = useState('')
   const [memberError, setMemberError] = useState('')
@@ -258,8 +261,8 @@ function ManagePanel({
   }, [group.id, baseURL])
 
   const addChore = async () => {
-    const cadence = parseFloat(newChoreCadence)
-    if (!newChoreName.trim() || !newChoreAssignee || isNaN(cadence) || cadence <= 0) {
+    const cadenceWeeks = parseCadence(newChoreCadence, newChoreCadenceUnit)
+    if (!newChoreName.trim() || !newChoreAssignee || cadenceWeeks === null) {
       setChoreError('Fill in all chore fields with valid values.')
       return
     }
@@ -268,7 +271,7 @@ function ManagePanel({
       const r = await fetch(baseURL + `api/groups/${group.id}/chores`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newChoreName.trim(), assigned_to: newChoreAssignee, cadence_weeks: cadence }),
+        body: JSON.stringify({ name: newChoreName.trim(), assigned_to: newChoreAssignee, cadence_weeks: cadenceWeeks }),
       })
       const body = await r.json()
       if (r.ok) {
@@ -387,7 +390,7 @@ function ManagePanel({
                   <div key={c.id} style={styles.choreManageRow}>
                     <div style={styles.choreManageInfo}>
                       <span style={styles.choreManageName}>{c.name}</span>
-                      <span style={styles.choreManageMeta}>{c.assigned_to} · every {c.cadence_weeks}w</span>
+                      <span style={styles.choreManageMeta}>{c.assigned_to} · every {formatCadence(c.cadence_weeks)}</span>
                     </div>
                     <button
                       style={styles.removeBtn}
@@ -417,13 +420,23 @@ function ManagePanel({
               <input
                 style={{ ...styles.input, width: 80 }}
                 type="number"
-                min={0.1}
-                step={0.5}
+                min={0}
+                step="any"
                 value={newChoreCadence}
                 onChange={e => setNewChoreCadence(e.target.value)}
-                placeholder="Weeks"
-                aria-label="Cadence in weeks"
+                placeholder="Amount"
+                aria-label="Cadence amount"
               />
+              <select
+                style={styles.select}
+                value={newChoreCadenceUnit}
+                onChange={e => setNewChoreCadenceUnit(e.target.value as CadenceUnit)}
+                aria-label="Cadence unit"
+              >
+                <option value="hours">Hours</option>
+                <option value="days">Days</option>
+                <option value="weeks">Weeks</option>
+              </select>
               <button style={styles.primaryBtn} onClick={addChore} aria-label="Add chore">Add</button>
             </div>
             {choreError && <div style={styles.errorMsg}>{choreError}</div>}
