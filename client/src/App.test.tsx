@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import App from './App'
 import type { Schedule, GroupInfo } from './types'
@@ -279,22 +279,174 @@ describe('App', () => {
     await waitFor(() => expect(screen.getByText('Kitchen Trash')).toBeInTheDocument())
   })
 
-  it('dark mode toggle button is visible', async () => {
-    mockFetchOk(mockSchedule)
-    render(<App />)
-    await waitFor(() => screen.getByText('January'))
-    expect(screen.getByRole('button', { name: 'Toggle dark mode' })).toBeInTheDocument()
-  })
+  describe('theme', () => {
+    const AURORA_SCHEMES = ['Nebula', 'Ember', 'Tide', 'Flora', 'Dusk', 'Ice']
 
-  it('clicking dark mode toggle changes the button icon', async () => {
-    mockFetchOk(mockSchedule)
-    render(<App />)
-    await waitFor(() => screen.getByText('January'))
+    function mockMatchMedia(prefersLight: boolean) {
+      vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+        matches: prefersLight && query.includes('prefers-color-scheme: light'),
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList)
+    }
 
-    const toggleBtn = screen.getByRole('button', { name: 'Toggle dark mode' })
-    const initialIcon = toggleBtn.textContent
-    fireEvent.click(toggleBtn)
-    expect(toggleBtn.textContent).not.toBe(initialIcon)
+    // The theme is read at module load, so a fresh module is needed to
+    // exercise the startup default.
+    async function renderFreshApp(prefersLight: boolean) {
+      mockMatchMedia(prefersLight)
+      vi.resetModules()
+      const { default: FreshApp } = await import('./App')
+      mockFetchOk(mockSchedule)
+      render(<FreshApp />)
+      await waitFor(() => screen.getByText('January'))
+    }
+
+    beforeEach(() => {
+      localStorage.clear()
+      document.documentElement.removeAttribute('data-theme')
+      document.documentElement.removeAttribute('data-scheme')
+    })
+
+    afterEach(() => {
+      localStorage.clear()
+      document.documentElement.removeAttribute('data-theme')
+      document.documentElement.removeAttribute('data-scheme')
+    })
+
+    it('Theme button is visible and opens the panel with theme cards and swatches', async () => {
+      mockFetchOk(mockSchedule)
+      render(<App />)
+      await waitFor(() => screen.getByText('January'))
+
+      const themeBtn = screen.getByRole('button', { name: 'Theme' })
+      expect(themeBtn).toBeInTheDocument()
+      expect(themeBtn).toHaveAttribute('aria-expanded', 'false')
+
+      fireEvent.click(themeBtn)
+
+      expect(themeBtn).toHaveAttribute('aria-expanded', 'true')
+      const panel = document.getElementById('theme-panel')
+      expect(panel).not.toBeNull()
+      expect(screen.getByRole('button', { name: 'Aurora' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Paper' })).toBeInTheDocument()
+      for (const scheme of AURORA_SCHEMES) {
+        expect(within(panel as HTMLElement).getByRole('button', { name: scheme })).toBeInTheDocument()
+      }
+    })
+
+    it('selecting the Paper card then the Forest swatch applies paper-forest', async () => {
+      mockFetchOk(mockSchedule)
+      render(<App />)
+      await waitFor(() => screen.getByText('January'))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Theme' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Paper' }))
+
+      // The swatch gallery follows the selected family.
+      const forest = await waitFor(() => screen.getByRole('button', { name: 'Forest' }))
+      fireEvent.click(forest)
+
+      await waitFor(() => {
+        expect(document.documentElement.dataset.theme).toBe('paper')
+        expect(document.documentElement.dataset.scheme).toBe('forest')
+        expect(localStorage.getItem('theme')).toBe('paper-forest')
+      })
+    })
+
+    it('migrates a legacy stored "dark" theme to aurora-nebula on start', async () => {
+      localStorage.setItem('theme', 'dark')
+      // A light OS preference would default to paper-violet, so only the
+      // migration can produce aurora-nebula here.
+      vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+        matches: query.includes('prefers-color-scheme: light'),
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList)
+      vi.resetModules()
+      const { default: FreshApp } = await import('./App')
+
+      mockFetchOk(mockSchedule)
+      render(<FreshApp />)
+      await waitFor(() => screen.getByText('January'))
+
+      expect(document.documentElement.dataset.theme).toBe('aurora')
+      expect(document.documentElement.dataset.scheme).toBe('nebula')
+      await waitFor(() => expect(localStorage.getItem('theme')).toBe('aurora-nebula'))
+    })
+
+    it('defaults to paper-violet when the OS prefers light', async () => {
+      await renderFreshApp(true)
+
+      expect(document.documentElement.dataset.theme).toBe('paper')
+      expect(document.documentElement.dataset.scheme).toBe('violet')
+    })
+
+    it('defaults to aurora-nebula when the OS prefers dark', async () => {
+      await renderFreshApp(false)
+
+      expect(document.documentElement.dataset.theme).toBe('aurora')
+      expect(document.documentElement.dataset.scheme).toBe('nebula')
+    })
+
+    it('defaults to aurora-nebula when matchMedia is unavailable', async () => {
+      const original = window.matchMedia
+      window.matchMedia = undefined as unknown as typeof window.matchMedia
+      try {
+        vi.resetModules()
+        const { default: FreshApp } = await import('./App')
+        mockFetchOk(mockSchedule)
+        render(<FreshApp />)
+        await waitFor(() => screen.getByText('January'))
+
+        expect(document.documentElement.dataset.theme).toBe('aurora')
+        expect(document.documentElement.dataset.scheme).toBe('nebula')
+      } finally {
+        window.matchMedia = original
+      }
+    })
+
+    it('migrates a legacy stored "light" theme to paper-violet on start', async () => {
+      localStorage.setItem('theme', 'light')
+      await renderFreshApp(false)
+
+      expect(document.documentElement.dataset.theme).toBe('paper')
+      expect(document.documentElement.dataset.scheme).toBe('violet')
+      await waitFor(() => expect(localStorage.getItem('theme')).toBe('paper-violet'))
+    })
+
+    it('remembers the last scheme used in each family', async () => {
+      mockFetchOk(mockSchedule)
+      render(<App />)
+      await waitFor(() => screen.getByText('January'))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Theme' }))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Paper' }))
+      fireEvent.click(await waitFor(() => screen.getByRole('button', { name: 'Forest' })))
+      await waitFor(() => expect(localStorage.getItem('theme-paper')).toBe('paper-forest'))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Aurora' }))
+      fireEvent.click(await waitFor(() => screen.getByRole('button', { name: 'Ember' })))
+      await waitFor(() => expect(localStorage.getItem('theme')).toBe('aurora-ember'))
+
+      // Returning to Paper restores its remembered scheme, not its first one.
+      fireEvent.click(screen.getByRole('button', { name: 'Paper' }))
+      await waitFor(() => {
+        expect(document.documentElement.dataset.theme).toBe('paper')
+        expect(document.documentElement.dataset.scheme).toBe('forest')
+      })
+      expect(localStorage.getItem('theme-paper')).toBe('paper-forest')
+    }, 20000)
   })
 
   it('Log out button is visible', async () => {

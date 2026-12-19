@@ -1,39 +1,32 @@
+/* Palette tokens live in ui/family.css. These are the app constants.
+   The palette below is the aurora-nebula default, so the first paint is
+   never unstyled before themes.ts sets data-theme/data-scheme. */
 :root {
-  --bg: #f7f6f3;
-  --surface: #ffffff;
-  --border: rgba(0, 0, 0, 0.08);
-  --border-med: rgba(0, 0, 0, 0.14);
-  --text: #1a1a18;
-  --text-muted: #888780;
-  --text-faint: #b4b2a9;
-  --today-ring: #7f77dd;
+  --bg: #0a0e19;
+  --surface: #121826;
+  --border: #232b3d;
+  --border-med: #333d52;
+  --text: #eef2fb;
+  --text-muted: #98a3b8;
+  --text-faint: #68738a;
+  --today-ring: var(--accent);
+  --accent: #8b5cf6;
+  --accent-2: #22d3ee;
+  --accent-text: #a78bfa;
+  --on-accent: #12091f;
+  --control-line: #5b6780;
+  --error: #fb7185;
+
+  --person-0: #a09aee; --person-0-bg: #26244a; --person-0-text: #c8c3ff;
+  --person-1: #27b882; --person-1-bg: #0e2b22; --person-1-text: #72dbb4;
+  --person-2: #e09060; --person-2-bg: #2e1a0a; --person-2-text: #f0c49a;
+  --person-3: #b89cf0; --person-3-bg: #231b38; --person-3-text: #d8c8ff;
+
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
   --font: 'DM Sans', sans-serif;
   --mono: 'DM Mono', monospace;
-
-  /* Positional person color slots — assigned by sorted index within a group */
-  --person-0:      #7f77dd; --person-0-bg: #eeedfe; --person-0-text: #3c3489;
-  --person-1:      #1d9e75; --person-1-bg: #e1f5ee; --person-1-text: #085041;
-  --person-2:      #c46b1a; --person-2-bg: #fef0e6; --person-2-text: #7a3510;
-  --person-3:      #9b6de0; --person-3-bg: #f3ecfe; --person-3-text: #4a1d96;
-}
-
-[data-theme="dark"] {
-  --bg: #1c1b19;
-  --surface: #252422;
-  --border: rgba(255, 255, 255, 0.07);
-  --border-med: rgba(255, 255, 255, 0.13);
-  --text: #edeae4;
-  --text-muted: #888580;
-  --text-faint: #555350;
-  --today-ring: #a09aee;
-
-  --person-0:      #a09aee; --person-0-bg: #26244a; --person-0-text: #c8c3ff;
-  --person-1:      #27b882; --person-1-bg: #0e2b22; --person-1-text: #72dbb4;
-  --person-2:      #e09060; --person-2-bg: #2e1a0a; --person-2-text: #f0c49a;
-  --person-3:      #b89cf0; --person-3-bg: #231b38; --person-3-text: #d8c8ff;
 }
 
 * {
@@ -58,3 +51,130 @@ body {
   from { opacity: 0; transform: translateY(4px); }
   to   { opacity: 1; transform: none; }
 }
+
+/* ---------- Theme picker ---------- */
+.theme-panel {
+  max-width: 960px;
+  margin: 0 auto 1rem;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  animation: fadeIn 0.15s ease;
+}
+
+.theme-gallery {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.theme-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+.theme-card:hover { border-color: var(--text-muted); transform: translateY(-1px); }
+.theme-card.active {
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 2px var(--accent-text);
+}
+.theme-card:focus-visible,
+.scheme-swatch:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.theme-card-preview {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.theme-card-preview .tp-bar { height: 6px; border-radius: 3px; background: var(--border-med); }
+.theme-card-preview .tp-title {
+  width: 55%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+.theme-card-preview .tp-row { display: flex; gap: 4px; }
+.theme-card-preview .tp-row i {
+  flex: 1;
+  height: 14px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface);
+}
+.theme-card-preview .tp-btn { width: 36%; background: var(--accent); }
+
+.theme-card-label { font-size: 12px; font-weight: 500; }
+
+.scheme-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.scheme-swatch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 9px;
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.scheme-swatch:hover { border-color: var(--text-muted); }
+.scheme-swatch.active {
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 2px var(--accent-text);
+}
+
+.scheme-swatch-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.swatch-dots { display: flex; flex: none; }
+.swatch-dots i {
+  width: 12px;
+  height: 12px;
+  margin-left: -4px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+}
+.swatch-dots i:first-child { margin-left: 0; }
+.swatch-dots i:nth-child(1) { background: var(--accent); }
+.swatch-dots i:nth-child(2) { background: var(--accent-2); }
+.swatch-dots i:nth-child(3) { background: color-mix(in srgb, var(--accent) 55%, var(--accent-2)); }
+.swatch-dots i:nth-child(4) { background: var(--surface); }

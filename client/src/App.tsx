@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef, Fragment } from 'react'
 import type { Schedule, Filter, ChoreEntry, GroupInfo, ChoreInfo } from './types'
 import { formatCadence, parseCadence } from './cadence'
 import type { CadenceUnit } from './cadence'
+import { FAMILY_THEMES, schemeTheme, lastSchemeFor, useTheme } from './themes'
+import type { ThemeFamily } from './themes'
 
 const SCHEDULE_YEAR = 2026
 
@@ -28,16 +30,19 @@ function PageHeader({
   filter,
   onFilter,
   onScrollToToday,
-  dark,
-  onToggleDark,
+  theme,
+  onThemeChange,
 }: {
   people: string[]
   filter: Filter
   onFilter: (f: Filter) => void
   onScrollToToday: () => void
-  dark: boolean
-  onToggleDark: () => void
+  theme: string
+  onThemeChange: (t: string) => void
 }) {
+  const [themePanelOpen, setThemePanelOpen] = useState(false)
+  const activeFamily = schemeTheme(theme)
+
   const btnClass = (f: Filter) => {
     if (f === filter) {
       if (f === 'all') return 'filter-btn active-all'
@@ -55,6 +60,7 @@ function PageHeader({
   }
 
   return (
+    <>
     <header style={styles.pageHeader}>
       <div>
         <div style={styles.pageTitle}>Chore calendar</div>
@@ -74,8 +80,13 @@ function PageHeader({
           </div>
         )}
         <button className="today-btn" onClick={onScrollToToday}>Today</button>
-        <button className="today-btn" onClick={onToggleDark} aria-label="Toggle dark mode">
-          {dark ? '☀︎' : '☽'}
+        <button
+          className="today-btn"
+          onClick={() => setThemePanelOpen(o => !o)}
+          aria-expanded={themePanelOpen}
+          aria-controls="theme-panel"
+        >
+          Theme
         </button>
         <div style={styles.filterGroup}>
           <button className={btnClass('all')} onClick={() => onFilter('all')}>All</button>
@@ -89,6 +100,65 @@ function PageHeader({
         <button className="today-btn" onClick={handleLogout}>Log out</button>
       </div>
     </header>
+
+    {themePanelOpen && (
+      <div id="theme-panel" className="theme-panel">
+        <div className="theme-gallery">
+          {(Object.keys(FAMILY_THEMES) as ThemeFamily[]).map(family => {
+            const active = activeFamily === family
+            const preview = active ? theme : lastSchemeFor(family, theme)
+            const previewScheme = preview.slice(family.length + 1)
+            return (
+              <button
+                key={family}
+                type="button"
+                className={`theme-card${active ? ' active' : ''}`}
+                aria-pressed={active}
+                onClick={() => onThemeChange(preview)}
+              >
+                <span
+                  className="theme-card-preview"
+                  data-theme={family}
+                  data-scheme={previewScheme}
+                  aria-hidden="true"
+                >
+                  <span className="tp-bar tp-title" />
+                  <span className="tp-row"><i /><i /><i /></span>
+                  <span className="tp-bar tp-btn" />
+                </span>
+                <span className="theme-card-label">{FAMILY_THEMES[family].label}</span>
+              </button>
+            )
+          })}
+        </div>
+        <div className="scheme-gallery">
+          {Object.entries(FAMILY_THEMES[activeFamily].schemes).map(([scheme, { label }]) => {
+            const id = `${activeFamily}-${scheme}`
+            const active = theme === id
+            return (
+              <button
+                key={scheme}
+                type="button"
+                className={`scheme-swatch${active ? ' active' : ''}`}
+                aria-pressed={active}
+                onClick={() => onThemeChange(id)}
+              >
+                <span className="scheme-swatch-name">{label}</span>
+                <span
+                  className="swatch-dots"
+                  data-theme={activeFamily}
+                  data-scheme={scheme}
+                  aria-hidden="true"
+                >
+                  <i /><i /><i /><i />
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    )}
+    </>
   )
 }
 
@@ -525,10 +595,10 @@ function MonthCard({
       style={{
         ...styles.monthCard,
         ...(isPast ? { opacity: 0.5 } : {}),
-        ...(isCurrent ? { borderColor: 'var(--today-ring, #3b82f6)' } : {}),
+        ...(isCurrent ? { borderColor: 'var(--accent-text, #3b82f6)' } : {}),
       }}
     >
-      <div style={{ ...styles.monthName, ...(isCurrent ? { color: 'var(--today-ring, #3b82f6)' } : {}) }}>
+      <div style={{ ...styles.monthName, ...(isCurrent ? { color: 'var(--accent-text)' } : {}) }}>
         {MONTHS[monthIndex]}
       </div>
       <div style={styles.dayHeaders}>
@@ -609,11 +679,7 @@ export default function App() {
   const [hasInteracted, setHasInteracted] = useState(false)
   const [showManage, setShowManage] = useState(false)
   const [showCreate, setShowCreate] = useState(false)
-  const [dark, setDark] = useState(() => {
-    const stored = localStorage.getItem('theme')
-    if (stored) return stored === 'dark'
-    return window.matchMedia('(prefers-color-scheme: dark)').matches
-  })
+  const { theme, setTheme } = useTheme()
   const [cols, setCols] = useState(() => {
     const w = typeof window !== 'undefined' ? window.innerWidth : 0
     if (w > 0 && w < 640) return 1
@@ -624,11 +690,6 @@ export default function App() {
 
   const activeGroup = groups.find(g => g.id === activeGroupId) ?? null
   const people = activeGroup?.members ?? []
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
-    localStorage.setItem('theme', dark ? 'dark' : 'light')
-  }, [dark])
 
   // Load groups and current user on mount.
   useEffect(() => {
@@ -793,8 +854,8 @@ export default function App() {
         filter={filter}
         onFilter={setFilter}
         onScrollToToday={scrollToToday}
-        dark={dark}
-        onToggleDark={() => setDark(d => !d)}
+        theme={theme}
+        onThemeChange={setTheme}
       />
 
       <GroupTabs
@@ -872,7 +933,7 @@ export default function App() {
           font-family: var(--font); font-weight: 400; transition: all 0.15s ease;
         }
         .filter-btn:hover { color: var(--text); }
-        .filter-btn.active-all { background: var(--text); color: #fff; }
+        .filter-btn.active-all { background: var(--text); color: var(--bg); }
         ${personFilterCSS}
 
         .today-btn {
@@ -904,7 +965,7 @@ export default function App() {
 
         @media (max-width: 640px) {
           .filter-btn { padding: 9px 16px; font-size: 13px; }
-          .today-btn  { padding: 9px 14px; font-size: 12px; }
+          .today-btn  { padding: 9px 14px; font-size: 12px; min-height: 44px; }
           .header-controls { gap: 10px; }
         }
       `}</style>
@@ -950,7 +1011,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   dayHeaders: { display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', marginBottom: 4 },
   dayHdr: {
-    fontSize: 9, color: 'var(--text-faint)', textAlign: 'center',
+    fontSize: 9, color: 'var(--text-muted)', textAlign: 'center',
     fontFamily: 'var(--mono)', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.5px',
   },
   daysGrid: { display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 1 },
@@ -968,7 +1029,10 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex', alignItems: 'center', justifyContent: 'center',
     borderRadius: '50%', fontFamily: 'var(--mono)', fontWeight: 400,
   },
-  dayNumToday: { background: 'var(--today-ring)', color: '#fff', fontWeight: 500 },
+  dayNumToday: {
+    background: 'var(--today-ring)', color: 'var(--on-accent)', fontWeight: 500,
+    outline: '2px solid var(--accent-text)',
+  },
   dayDots: {
     display: 'flex', gap: 2, marginTop: 2, height: 5,
     alignItems: 'center', justifyContent: 'center',
@@ -1001,7 +1065,7 @@ const styles: Record<string, React.CSSProperties> = {
   noChores: { fontSize: 13, color: 'var(--text-muted)' },
   hint: {
     maxWidth: 960, margin: '10px auto 0', fontSize: 11,
-    color: 'var(--text-faint)', textAlign: 'center', fontFamily: 'var(--mono)',
+    color: 'var(--text-muted)', textAlign: 'center', fontFamily: 'var(--mono)',
   },
   statusMsg: { textAlign: 'center', marginTop: '4rem', fontSize: 14, color: 'var(--text-muted)', fontFamily: 'var(--mono)' },
   // Overlay (manage panel + create dialog)

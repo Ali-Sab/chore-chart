@@ -1,0 +1,82 @@
+/* Chore Chart family design system.
+   This file only remaps tokens. Layout and component styles stay in index.css.
+   Attribute selectors, not :root, so preview cards can carry a theme too. */
+
+/* ---------- Theme surfaces ---------- */
+[data-theme="aurora"] {
+  --bg: #0a0e19;
+  --surface: #121826;
+  --border: #232b3d;
+  --border-med: #333d52;
+  --text: #eef2fb;
+  --text-muted: #98a3b8;
+  --text-faint: #68738a;
+  --today-ring: var(--accent);
+  --control-line: #5b6780; /* 3.1:1 against --surface #121826 */
+  --error: #fb7185;
+  color-scheme: dark;
+
+  /* Positional person color slots — assigned by sorted index within a group */
+  --person-0: #a09aee; --person-0-bg: #26244a; --person-0-text: #c8c3ff;
+  --person-1: #27b882; --person-1-bg: #0e2b22; --person-1-text: #72dbb4;
+  --person-2: #e09060; --person-2-bg: #2e1a0a; --person-2-text: #f0c49a;
+  --person-3: #b89cf0; --person-3-bg: #231b38; --person-3-text: #d8c8ff;
+}
+
+[data-theme="paper"] {
+  --bg: #f7f5f0;
+  --surface: #fffdf9;
+  --border: #e6decf;
+  --border-med: #d3c8b6;
+  --text: #28241d;
+  --text-muted: #6e6658;
+  --text-faint: #a89f8e;
+  --today-ring: var(--accent);
+  --control-line: #8f8573; /* 3.6:1 against --surface #fffdf9 */
+  --error: #b23b2e;
+  color-scheme: light;
+
+  /* Positional person color slots — assigned by sorted index within a group */
+  --person-0: #7f77dd; --person-0-bg: #eeedfe; --person-0-text: #3c3489;
+  --person-1: #1d9e75; --person-1-bg: #e1f5ee; --person-1-text: #085041;
+  --person-2: #c46b1a; --person-2-bg: #fef0e6; --person-2-text: #7a3510;
+  --person-3: #9b6de0; --person-3-bg: #f3ecfe; --person-3-text: #4a1d96;
+}
+
+/* ---------- Colour schemes ----------
+   --accent drives fills and dots; --accent-text is the readable text colour. */
+[data-theme="aurora"][data-scheme="nebula"] { --accent: #8b5cf6; --accent-2: #22d3ee; --on-accent: #12091f; --accent-text: #a78bfa; }
+[data-theme="aurora"][data-scheme="ember"] { --accent: #ff8a5c; --accent-2: #ffd166; --on-accent: #2b0a11; }
+[data-theme="aurora"][data-scheme="tide"] { --accent: #2dd4bf; --accent-2: #60a5fa; --on-accent: #04231f; }
+[data-theme="aurora"][data-scheme="flora"] { --accent: #a3e635; --accent-2: #34d399; --on-accent: #172609; }
+[data-theme="aurora"][data-scheme="dusk"] { --accent: #e879f9; --accent-2: #818cf8; --on-accent: #2a0a2e; }
+[data-theme="aurora"][data-scheme="ice"] { --accent: #7dd3fc; --accent-2: #a5b4fc; --on-accent: #081a24; }
+
+[data-theme="paper"][data-scheme="violet"] { --accent: #6b5bd6; --accent-2: #8f82ea; --on-accent: #fff; }
+[data-theme="paper"][data-scheme="terracotta"] { --accent: #b4532a; --accent-2: #d0784f; --on-accent: #fff; }
+[data-theme="paper"][data-scheme="forest"] {
+  --accent: #a8e6b3; --accent-2: #d9f7dd; --on-accent: #0b2415;
+  /* Radiant green with a whiter sheet than the other Paper schemes. */
+  --bg: #f5faf5; --surface: #ffffff;
+  --border: #dcebdd; --border-med: #c2dcc4;
+  /* The radiant accent is a fill colour; this darker green keeps text readable. */
+  --accent-text: #2f6d4f;
+}
+[data-theme="paper"][data-scheme="harbor"] { --accent: #33557f; --accent-2: #5a7fa8; --on-accent: #fff; }
+[data-theme="paper"][data-scheme="plum"] { --accent: #7d4a6b; --accent-2: #a06e8f; --on-accent: #fff; }
+[data-theme="paper"][data-scheme="ochre"] { --accent: #8a5c0e; --accent-2: #a87624; --on-accent: #fff; }
+
+[data-theme] {
+  --accent-text: var(--accent);
+  --on-accent: #fff;
+}
+
+/* ---------- Page glow ----------
+   Only the background image changes; html/body colour stays var(--bg). */
+html[data-theme="aurora"] body {
+  background:
+    radial-gradient(90% 70% at 8% -12%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 60%),
+    radial-gradient(80% 60% at 102% 4%, color-mix(in srgb, var(--accent-2) 22%, transparent), transparent 58%),
+    radial-gradient(70% 60% at 50% 112%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 62%),
+    var(--bg);
+}
