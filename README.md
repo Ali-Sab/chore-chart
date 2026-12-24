@@ -42,7 +42,7 @@ Chores are defined in `server/data/chores.json`. This file is baked into the Doc
 
 ## API
 
-All API endpoints require a valid `cc_token` cookie (RS256 JWT issued by the account-manager OAuth server).
+All API endpoints require a valid `cc_token` cookie (RS256 access token that account-manager issued for chore-chart).
 
 | Method | Path | Description |
 |---|---|---|
@@ -76,6 +76,7 @@ The server fetches its RS256 public key from the JWKS endpoint at startup and re
 | `OAUTH_CLIENT_ID` | OAuth client ID |
 | `OAUTH_CLIENT_SECRET` | OAuth client secret |
 | `OAUTH_REDIRECT_URI` | Redirect URI registered with the OAuth server |
+| `JWT_ISSUER` | Must equal account-manager's `JWT_ISSUER`. Access tokens with another issuer are refused. |
 | `PORT` | Port to listen on (default: `8080`) |
 
 In Docker, set `ACCOUNT_MANAGER_INTERNAL_URL=http://account-manager:3001`. The public URL is refused from inside Docker on the Pi.
@@ -88,7 +89,7 @@ In Docker, set `ACCOUNT_MANAGER_INTERNAL_URL=http://account-manager:3001`. The p
 
 ```bash
 cd server
-ACCOUNT_MANAGER_URL=... OAUTH_CLIENT_ID=... OAUTH_CLIENT_SECRET=... OAUTH_REDIRECT_URI=... go run .
+ACCOUNT_MANAGER_URL=... OAUTH_CLIENT_ID=... OAUTH_CLIENT_SECRET=... OAUTH_REDIRECT_URI=... JWT_ISSUER=... go run .
 ```
 
 The backend serves on `http://localhost:8080`.

@@ -42,11 +42,12 @@ func KidFromToken(tokenStr string) string {
 	return kid
 }
 
-// NewMiddleware returns an HTTP middleware that requires a valid RS256 JWT in
-// the "cc_token" httpOnly cookie. On success it stores the JWT sub claim as the
-// authenticated username in the request context under UsernameKey.
+// NewMiddleware returns an HTTP middleware that requires a valid RS256 access
+// token issued for chore-chart in the "cc_token" httpOnly cookie. On success it
+// stores the JWT sub claim as the authenticated username in the request context
+// under UsernameKey.
 // Returns 401 JSON on missing or invalid token.
-func NewMiddleware(keys KeyProvider, denylist *Denylist) func(http.Handler) http.Handler {
+func NewMiddleware(keys KeyProvider, denylist *Denylist, issuer string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			cookie, err := r.Cookie("cc_token")
@@ -55,7 +56,7 @@ func NewMiddleware(keys KeyProvider, denylist *Denylist) func(http.Handler) http
 				return
 			}
 			kid := KidFromToken(cookie.Value)
-			claims, err := VerifyToken(cookie.Value, keys.PublicKey(kid))
+			claims, err := VerifyAccessToken(cookie.Value, keys.PublicKey(kid), issuer)
 			if err != nil {
 				deny(w)
 				return

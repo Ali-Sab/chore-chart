@@ -24,6 +24,8 @@ import (
 
 // ─── Test fixtures ────────────────────────────────────────────────────────────
 
+const testIssuer = "https://auth.example.com"
+
 type testEnv struct {
 	handler     http.Handler
 	privKey     *rsa.PrivateKey
@@ -82,6 +84,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		keys:         keys,
 		tokenClient:  tokenServer.Client(),
 		db:           sqlDB,
+		issuer:       testIssuer,
 	}
 
 	handler := newHandler(context.Background(), cfg)
@@ -95,11 +98,18 @@ func newTestEnv(t *testing.T) *testEnv {
 	}
 }
 
-// signToken creates a valid RS256 JWT signed with the test private key.
+// signToken creates an RS256 JWT signed with the test private key. It adds the
+// exp, iss and aud of a valid access token when the caller does not set them.
 func (e *testEnv) signToken(t *testing.T, claims gojwt.MapClaims) string {
 	t.Helper()
 	if claims["exp"] == nil {
 		claims["exp"] = time.Now().Add(time.Hour).Unix()
+	}
+	if _, ok := claims["iss"]; !ok {
+		claims["iss"] = testIssuer
+	}
+	if _, ok := claims["aud"]; !ok {
+		claims["aud"] = "chore-chart"
 	}
 	tok := gojwt.NewWithClaims(gojwt.SigningMethodRS256, claims)
 	s, err := tok.SignedString(e.privKey)
@@ -585,6 +595,7 @@ func TestAPI_ExpiredToken(t *testing.T) {
 	e := newTestEnv(t)
 	tok := gojwt.NewWithClaims(gojwt.SigningMethodRS256, gojwt.MapClaims{
 		"sub": "u", "exp": time.Now().Add(-time.Hour).Unix(),
+		"iss": testIssuer, "aud": "chore-chart",
 	})
 	expired, _ := tok.SignedString(e.privKey)
 
@@ -996,12 +1007,14 @@ func TestAPI_DifferentUsers_GetDifferentSchedules(t *testing.T) {
 		redirectURI: "https://app.example.com/callback",
 		keys:        keys,
 		db:          sqlDB,
+		issuer:      testIssuer,
 	}
 	handler := newHandler(context.Background(), cfg)
 
 	sign := func(sub string) string {
 		tok := gojwt.NewWithClaims(gojwt.SigningMethodRS256, gojwt.MapClaims{
 			"sub": sub, "exp": time.Now().Add(time.Hour).Unix(),
+			"iss": testIssuer, "aud": "chore-chart",
 		})
 		s, _ := tok.SignedString(privKey)
 		return s
@@ -1084,12 +1097,13 @@ func TestAPI_KidMatching(t *testing.T) {
 		redirectURI: "https://app.example.com/callback",
 		keys:        keys,
 		db:          sqlDB,
+		issuer:      testIssuer,
 	}
 	handler := newHandler(context.Background(), cfg)
 
 	tok := gojwt.New(gojwt.SigningMethodRS256)
 	tok.Header["kid"] = "key1"
-	tok.Claims = gojwt.MapClaims{"sub": "u", "exp": time.Now().Add(time.Hour).Unix()}
+	tok.Claims = gojwt.MapClaims{"sub": "u", "exp": time.Now().Add(time.Hour).Unix(), "iss": testIssuer, "aud": "chore-chart"}
 	signed, _ := tok.SignedString(privKey)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/groups", nil)
@@ -1103,7 +1117,7 @@ func TestAPI_KidMatching(t *testing.T) {
 
 	tok2 := gojwt.New(gojwt.SigningMethodRS256)
 	tok2.Header["kid"] = "unknown-kid"
-	tok2.Claims = gojwt.MapClaims{"sub": "u", "exp": time.Now().Add(time.Hour).Unix()}
+	tok2.Claims = gojwt.MapClaims{"sub": "u", "exp": time.Now().Add(time.Hour).Unix(), "iss": testIssuer, "aud": "chore-chart"}
 	signed2, _ := tok2.SignedString(privKey)
 
 	req2 := httptest.NewRequest(http.MethodGet, "/api/groups", nil)
@@ -1133,5 +1147,101 @@ func TestHealthz(t *testing.T) {
 	e.handler.ServeHTTP(w2, post)
 	if w2.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("POST /healthz = %d, want 405", w2.Code)
+	}
+}
+
+// ─── Sign-in token type ───────────────────────────────────────────────────────
+
+const logoutEvent = "http://schemas.openid.net/event/backchannel-logout"
+
+// meStatus returns the status of GET /api/me with token as the sign-in cookie.
+func (e *testEnv) meStatus(token string) int {
+	req := httptest.NewRequest(http.MethodGet, "/api/me", nil)
+	req.AddCookie(&http.Cookie{Name: "cc_token", Value: token})
+	w := httptest.NewRecorder()
+	e.handler.ServeHTTP(w, req)
+	return w.Code
+}
+
+// Tokens that account-manager signs for another purpose must not read or write.
+func TestAPI_RejectsNonAccessTokens(t *testing.T) {
+	e := newTestEnv(t)
+	exp := time.Now().Add(time.Hour).Unix()
+
+	sign := func(claims gojwt.MapClaims) string {
+		s, err := gojwt.NewWithClaims(gojwt.SigningMethodRS256, claims).SignedString(e.privKey)
+		if err != nil {
+			t.Fatalf("signing token: %v", err)
+		}
+		return s
+	}
+
+	// Positive control: the same setup accepts a real access token.
+	if got := e.meStatus(e.signToken(t, gojwt.MapClaims{"sub": "testuser"})); got != http.StatusOK {
+		t.Fatalf("access token: expected 200, got %d", got)
+	}
+
+	for name, token := range map[string]string{
+		"mfa-step": sign(gojwt.MapClaims{"iss": testIssuer, "sub": "testuser", "exp": exp, "mfaPending": true}),
+		"logout": sign(gojwt.MapClaims{"iss": testIssuer, "sub": "testuser", "exp": exp,
+			"events": map[string]any{logoutEvent: map[string]any{}}}),
+		"other-app":    e.signToken(t, gojwt.MapClaims{"sub": "testuser", "aud": "gamebacklog"}),
+		"other-issuer": e.signToken(t, gojwt.MapClaims{"sub": "testuser", "iss": "https://other.example"}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := e.meStatus(token); got != http.StatusUnauthorized {
+				t.Errorf("GET /api/me: expected 401, got %d", got)
+			}
+			req := httptest.NewRequest(http.MethodPost, "/api/groups", strings.NewReader(`{"name":"v-`+name+`"}`))
+			req.AddCookie(&http.Cookie{Name: "cc_token", Value: token})
+			w := httptest.NewRecorder()
+			e.handler.ServeHTTP(w, req)
+			if w.Code != http.StatusUnauthorized {
+				t.Errorf("POST /api/groups: expected 401, got %d", w.Code)
+			}
+			groups, err := db.GetGroupsForUser(e.sqlDB, "testuser")
+			if err != nil {
+				t.Fatalf("listing groups: %v", err)
+			}
+			for _, g := range groups {
+				if g.Name == "v-"+name {
+					t.Errorf("group %q was created", g.Name)
+				}
+			}
+		})
+	}
+}
+
+// A logout token has no aud, so the access token check must not apply to it.
+func TestBackchannelLogout_AcceptsLogoutToken(t *testing.T) {
+	e := newTestEnv(t)
+	now := time.Now()
+	access := e.signToken(t, gojwt.MapClaims{"sub": "testuser", "iat": now.Add(-time.Minute).Unix()})
+	if got := e.meStatus(access); got != http.StatusOK {
+		t.Fatalf("before logout: expected 200, got %d", got)
+	}
+
+	logout, err := gojwt.NewWithClaims(gojwt.SigningMethodRS256, gojwt.MapClaims{
+		"iss":    testIssuer,
+		"sub":    "testuser",
+		"iat":    now.Unix(),
+		"exp":    now.Add(5 * time.Minute).Unix(),
+		"events": map[string]any{logoutEvent: map[string]any{}},
+	}).SignedString(e.privKey)
+	if err != nil {
+		t.Fatalf("signing logout token: %v", err)
+	}
+
+	form := url.Values{"logout_token": {logout}}
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/backchannel-logout", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	e.handler.ServeHTTP(w, req)
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("backchannel logout: expected 204, got %d body: %s", w.Code, w.Body.String())
+	}
+
+	if got := e.meStatus(access); got != http.StatusUnauthorized {
+		t.Errorf("after logout: expected 401, got %d", got)
 	}
 }

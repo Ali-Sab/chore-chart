@@ -204,6 +204,7 @@ type serverConfig struct {
 	keys          auth.KeyProvider
 	tokenClient   *http.Client
 	db            *sql.DB
+	issuer        string
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -427,7 +428,7 @@ func newHandler(ctx context.Context, cfg serverConfig) http.Handler {
 	})
 
 	// ─── Protected API ────────────────────────────────────────────────────────
-	authMiddleware := auth.NewMiddleware(cfg.keys, denylist)
+	authMiddleware := auth.NewMiddleware(cfg.keys, denylist, cfg.issuer)
 	protected := http.NewServeMux()
 
 	// GET /api/me — returns the authenticated user's username.
@@ -690,6 +691,7 @@ func main() {
 	clientID := mustEnv("OAUTH_CLIENT_ID")
 	clientSecret := mustEnv("OAUTH_CLIENT_SECRET")
 	redirectURI := mustEnv("OAUTH_REDIRECT_URI")
+	issuer := mustEnv("JWT_ISSUER")
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -715,6 +717,7 @@ func main() {
 		redirectURI:   redirectURI,
 		keys:          keys,
 		db:            sqlDB,
+		issuer:        issuer,
 	}
 
 	port := os.Getenv("PORT")
