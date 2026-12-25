@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom'
 
 window.HTMLElement.prototype.scrollIntoView = () => {}
+window.scrollTo = (() => {}) as typeof window.scrollTo
 
 // jsdom does not implement matchMedia; provide a minimal stub so App initialises cleanly.
 Object.defineProperty(window, 'matchMedia', {

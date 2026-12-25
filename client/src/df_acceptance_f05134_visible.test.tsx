@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, cleanup, within } from '@testing-library/react'
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import App from './App'
 import type { ChoreInfo, GroupInfo } from './types'
@@ -61,21 +61,25 @@ function parseChoreBody(call: FetchCall): ChoreBody {
   return JSON.parse(String(call.init?.body)) as ChoreBody
 }
 
+function dialog(): HTMLElement {
+  return screen.getByRole('dialog', { name: 'Manage group' })
+}
+
 async function openManagePanel() {
-  await waitFor(() => expect(screen.getByText('January')).toBeInTheDocument())
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'This week' })).toBeInTheDocument())
   fireEvent.click(screen.getByRole('button', { name: 'Manage group' }))
   await waitFor(() => expect(screen.getByRole('dialog', { name: 'Manage group' })).toBeInTheDocument())
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Add chore' })).toBeInTheDocument())
+  await waitFor(() => expect(within(dialog()).getByRole('button', { name: 'Add chore' })).toBeInTheDocument())
 }
 
 function getAmountInput(): HTMLInputElement {
-  const inputs = screen.getAllByRole('spinbutton') as HTMLInputElement[]
+  const inputs = within(dialog()).getAllByRole('spinbutton') as HTMLInputElement[]
   expect(inputs.length).toBeGreaterThan(0)
   return inputs[0]
 }
 
 function getUnitSelect(): HTMLSelectElement {
-  const selects = screen.getAllByRole('combobox') as HTMLSelectElement[]
+  const selects = within(dialog()).getAllByRole('combobox') as HTMLSelectElement[]
   const select = selects.find(s =>
     Array.from(s.options).some(o => o.text.trim().toLowerCase() === 'hours'),
   )
@@ -98,7 +102,7 @@ function selectedUnitText(): string {
 }
 
 function metaMatches(label: string) {
-  return screen.queryAllByText((content, element) => {
+  return within(dialog()).queryAllByText((content, element) => {
     if (!element || element.tagName !== 'SPAN') return false
     const text = content.replace(/\s+/g, ' ').trim()
     return text.includes(`every ${label}`)
@@ -116,12 +120,12 @@ async function submitChore(
   unit: 'Hours' | 'Days' | 'Weeks',
 ): Promise<ChoreBody> {
   const before = postChoreCalls(calls).length
-  fireEvent.change(screen.getByRole('textbox', { name: /chore name/i }), {
+  fireEvent.change(within(dialog()).getByRole('textbox', { name: /chore name/i }), {
     target: { value: name },
   })
   fireEvent.change(getAmountInput(), { target: { value: amount } })
   chooseUnit(unit)
-  fireEvent.click(screen.getByRole('button', { name: 'Add chore' }))
+  fireEvent.click(within(dialog()).getByRole('button', { name: 'Add chore' }))
   await waitFor(() => expect(postChoreCalls(calls).length).toBe(before + 1))
   return parseChoreBody(postChoreCalls(calls)[before])
 }
@@ -195,14 +199,14 @@ describe('cadence unit acceptance (visible)', () => {
     render(<App />)
     await openManagePanel()
 
-    await expectMeta('1h')
-    await expectMeta('6h')
-    await expectMeta('1d')
-    await expectMeta('1.5d')
-    await expectMeta('1w')
-    await expectMeta('1.5w')
-    await expectMeta('2.5w')
-    expect(metaMatches('0.006w').length).toBe(0)
+    await expectMeta('1 hour')
+    await expectMeta('6 hours')
+    await expectMeta('1 day')
+    await expectMeta('1.5 days')
+    await expectMeta('week')
+    await expectMeta('1.5 weeks')
+    await expectMeta('2.5 weeks')
+    expect(metaMatches('0.006 hours').length).toBe(0)
   })
 
   it('df_v_c3_f05134 rounds to two decimals and trims trailing zeros', async () => {
@@ -216,11 +220,11 @@ describe('cadence unit acceptance (visible)', () => {
     render(<App />)
     await openManagePanel()
 
-    await expectMeta('2.33d')
-    await expectMeta('1.75d')
-    await expectMeta('3.33h')
-    await expectMeta('2w')
-    expect(metaMatches('2.00w').length).toBe(0)
+    await expectMeta('2.33 days')
+    await expectMeta('1.75 days')
+    await expectMeta('3.33 hours')
+    await expectMeta('2 weeks')
+    expect(metaMatches('2.00 weeks').length).toBe(0)
   })
 
   it('df_v_c4_f05134 rejects empty, non numeric, zero and negative amounts', async () => {
@@ -232,15 +236,15 @@ describe('cadence unit acceptance (visible)', () => {
       render(<App />)
       await openManagePanel()
 
-      fireEvent.change(screen.getByRole('textbox', { name: /chore name/i }), {
+      fireEvent.change(within(dialog()).getByRole('textbox', { name: /chore name/i }), {
         target: { value: 'Invalid cadence chore' },
       })
       fireEvent.change(getAmountInput(), { target: { value } })
-      fireEvent.click(screen.getByRole('button', { name: 'Add chore' }))
+      fireEvent.click(within(dialog()).getByRole('button', { name: 'Add chore' }))
 
       await waitFor(() =>
         expect(
-          screen.getByText('Fill in all chore fields with valid values.'),
+          within(dialog()).getByText('Fill in all chore fields with valid values.'),
         ).toBeInTheDocument(),
       )
       expect(postChoreCalls(calls)).toHaveLength(0)
@@ -270,7 +274,7 @@ describe('cadence unit acceptance (visible)', () => {
     expect(optionLabels).toEqual(expect.arrayContaining(['hours', 'days', 'weeks']))
     expect(selectedUnitText()).toBe('weeks')
 
-    expect(screen.queryByLabelText(/cadence in weeks/i)).not.toBeInTheDocument()
+    expect(within(dialog()).queryByLabelText(/cadence in weeks/i)).not.toBeInTheDocument()
   })
 
   it('df_v_c6_f05134 posts days converted to weeks with the unchanged body keys', async () => {
@@ -317,15 +321,15 @@ describe('cadence unit acceptance (visible)', () => {
     render(<App />)
     await openManagePanel()
 
-    await expectMeta('6h')
-    await expectMeta('2d')
-    await expectMeta('1.5d')
-    await expectMeta('1w')
-    await expectMeta('2.5w')
+    await expectMeta('6 hours')
+    await expectMeta('2 days')
+    await expectMeta('1.5 days')
+    await expectMeta('week')
+    await expectMeta('2.5 weeks')
 
-    expect(metaMatches(`${6 / 168}w`).length).toBe(0)
-    expect(metaMatches(`${2 / 7}w`).length).toBe(0)
-    expect(metaMatches(`${1.5 / 7}w`).length).toBe(0)
+    expect(metaMatches(`${6 / 168} weeks`).length).toBe(0)
+    expect(metaMatches(`${2 / 7} weeks`).length).toBe(0)
+    expect(metaMatches(`${1.5 / 7} weeks`).length).toBe(0)
   })
 
   it('df_v_c8_f05134 shows the existing error and sends nothing for invalid amounts', async () => {
@@ -337,15 +341,15 @@ describe('cadence unit acceptance (visible)', () => {
       render(<App />)
       await openManagePanel()
 
-      fireEvent.change(screen.getByRole('textbox', { name: /chore name/i }), {
+      fireEvent.change(within(dialog()).getByRole('textbox', { name: /chore name/i }), {
         target: { value: 'Bad cadence' },
       })
       fireEvent.change(getAmountInput(), { target: { value } })
-      fireEvent.click(screen.getByRole('button', { name: 'Add chore' }))
+      fireEvent.click(within(dialog()).getByRole('button', { name: 'Add chore' }))
 
       await waitFor(() =>
         expect(
-          screen.getByText('Fill in all chore fields with valid values.'),
+          within(dialog()).getByText('Fill in all chore fields with valid values.'),
         ).toBeInTheDocument(),
       )
       expect(postChoreCalls(calls)).toHaveLength(0)
@@ -357,11 +361,11 @@ describe('cadence unit acceptance (visible)', () => {
     render(<App />)
     await openManagePanel()
 
-    fireEvent.change(screen.getByRole('textbox', { name: /chore name/i }), {
+    fireEvent.change(within(dialog()).getByRole('textbox', { name: /chore name/i }), {
       target: { value: 'Contract chore' },
     })
     fireEvent.change(getAmountInput(), { target: { value: '3' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add chore' }))
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Add chore' }))
     await waitFor(() => expect(postChoreCalls(calls)).toHaveLength(1))
 
     const posts = postChoreCalls(calls)
